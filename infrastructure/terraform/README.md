@@ -1,41 +1,11 @@
-# CloudGuard-ML · Préparer le réseau AWS
+# CloudGuard-ML · Infrastructure AWS du pilote
 
-Cette première étape de la partie A prépare un réseau pour un pilote en Irlande. Elle conserve les installations Docker locales de l’équipe. Elle ne déploie ni serveur, ni service applicatif.
+Depuis la racine du dépôt, utiliser Python 3, Terraform 1.10 ou ultérieur dans la série 1.x et AWS CLI v2 pour les lectures AWS. La CI utilise la version indiquée dans [le workflow](../../.github/workflows/cloudguard-infra-v2.yml).
 
-## Vérifier sur Ubuntu ou WSL
+1. Lire le [guide d’exploitation](INFRA-V2.md) et les [contrôles du serveur privé](SOC.md).
+2. Exécuter `python3 infrastructure/terraform/infra.py check` pour les tests hors compte AWS sur une copie temporaire. Le téléchargement initial du fournisseur peut nécessiter Internet.
+3. Comparer la branche avec le dernier déploiement avant tout plan connecté. La version de base de ce dépôt ne décrit pas les rôles supplémentaires du simulateur M2. Conserver le même état distant et les deux archives Lambda vérifiées pour un environnement raccordé.
 
-Depuis la racine du dépôt, avec Terraform 1.7 ou plus récent dans la série 1.x et une connexion Internet pour le téléchargement initial, exécuter la commande suivante.
+Le réseau de base utilise 10.42.0.0/16 avec le sous-réseau pilote 10.42.10.0/24. Le module SOC utilise 10.42.20.0/24. Les modules d’audit et SOC sont activés par le pilote. Une commande Terraform sans les options du projet peut donc proposer des suppressions. Ne jamais contourner un refus du script.
 
-```bash
-bash infrastructure/terraform/check.sh
-```
-
-Le script contrôle le format, installe le fournisseur AWS identifié par le fichier de verrouillage, valide la configuration et exécute les deux scénarios de `tests/network.tftest.hcl`. Ils utilisent un fournisseur simulé et des plans uniquement. Aucun identifiant AWS n’est nécessaire. L’initialisation peut prendre quelques minutes et le fournisseur occupe environ 800 Mo une fois installé sous Linux x86-64.
-
-Le résultat attendu est `Success! 2 passed, 0 failed.` Un test vérifie les valeurs réseau par défaut et l’autre s’assure qu’une zone d’une autre région est refusée. Ces tests ne vérifient ni les droits AWS de création, ni les quotas, ni les performances de Wazuh.
-
-## Lire le code
-
-| Fichier | Ce qu’il définit |
-| --- | --- |
-| `versions.tf` | Région `eu-west-1`, versions Terraform et AWS, balises communes. |
-| `addressing.tf` | VPC `10.42.0.0/16`, sous-réseau calculé `10.42.10.0/24`. Zone `eu-west-1a` par défaut, modifiable via `availability_zone`. |
-| `network.tf` | VPC, DNS, sous-réseau, passerelle Internet, table de routage et association. |
-| `security.tf` | Groupe de sécurité sans ouverture entrante. Une règle sortante autorise TCP 443 vers toute adresse IPv4. |
-
-Le sous-réseau est public car il a une route vers la passerelle Internet. L’attribution automatique d’une adresse IPv4 publique est désactivée. Pour accéder à Internet par cette route, il faudrait explicitement attribuer une adresse IPv4 publique à la future instance et prévoir son coût. Le code ne crée aucune adresse, passerelle NAT ou instance.
-
-## Avant un déploiement partagé
-
-- Vérifier que ces plages IP ne chevauchent pas celles d’un réseau à interconnecter. Une seule zone suffit pour une démonstration et ne fournit pas de haute disponibilité.
-- Garder `.terraform.lock.hcl` sous Git. Ne publier ni fichier d’état, ni secrets, ni clés AWS. Préparer un état distant chiffré et verrouillable et des droits de déploiement limités avant le premier déploiement en équipe.
-- Prévoir un rôle d’instance et l’agent AWS Systems Manager pour Session Manager. Le groupe de sécurité proposé ne publie aucun des ports SSH, MinIO ou Wazuh.
-- Tester le dimensionnement. Le type `m7i-flex.large` observé a 2 vCPU et 8 Gio de RAM. Wazuh en Docker sur un seul nœud demande au moins 4 cœurs, 8 Go de mémoire et 50 Go de stockage. Prévoir une marge pour MinIO et les autres composants.
-- Distinguer la mise à jour du code et la mise à jour du serveur. L’équipe proposera ses changements via Git. Il faudra encore définir un déploiement commun après la validation des changements.
-
-## Documentation
-
-- [Tests Terraform avec fournisseur simulé](https://developer.hashicorp.com/terraform/language/tests/mocking)
-- [Passerelle Internet AWS](https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html)
-- [AWS Systems Manager Session Manager](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html)
-- [Prérequis de Wazuh sous Docker](https://documentation.wazuh.com/current/deployment-options/docker/wazuh-container.html)
+Le dossier bootstrap-s3 appartient à la migration initiale. Ne pas relancer cette migration pour rejoindre le projet. Conserver le fichier de verrouillage du fournisseur dans Git et les états, profils, données et archives hors Git.

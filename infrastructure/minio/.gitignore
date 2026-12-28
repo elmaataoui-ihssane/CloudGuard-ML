@@ -1,5 +1,0 @@
-.env
-.env.local
-*.key
-*-key.pem
-.iam-credentials.json

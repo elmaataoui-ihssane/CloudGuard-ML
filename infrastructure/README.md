@@ -1,4 +1,4 @@
-# CloudGuard-ML V2 | AWS infrastructure
+# CloudGuard-ML V1 | AWS infrastructure
 
 [Project overview](../README.md) · [Deployment guide](terraform/INFRA-V2.md) · [Terraform modules](terraform/modules/)
 
@@ -37,7 +37,9 @@ The application team chooses its runtime and installs its software. Session Mana
 
 ## Before reproducing the pilot
 
-The deployed account and a fresh checkout can differ. Check that the CloudTrail management settings, SOC role permissions boundary and corrected pilot IAM policies are present in version control before applying changes. Never apply a plan that unexpectedly removes existing protections.
+This branch describes the base Lambda contract. Reconcile the simulation extension and its matching ZIP builds with the shared state before running a connected plan. See the [operator checklist](terraform/INFRA-V2.md).
+
+Review the [CloudTrail settings](terraform/modules/cloudguard_audit/management_override.tf) and [SOC permissions boundary](terraform/modules/cloudguard_soc/v2_boundary_override.tf) before applying changes. The v2 identifiers in Terraform are deployed resource names and remain unchanged. Never apply a plan that unexpectedly removes existing protections.
 
 From the repository root, run the offline infrastructure checks with Terraform and Python 3 installed. Provider downloads may require network access.
 
@@ -48,10 +50,11 @@ python3 infrastructure/terraform/infra.py check
 Only the authorized operator should use the configured AWS profile and backend to review a live plan or read outputs. Do not initialize a second state for the same deployment.
 
 ```bash
-AWS_PROFILE=cloudguard-tf AWS_REGION=eu-west-1 python3 infrastructure/terraform/infra.py plan pilot
 AWS_PROFILE=cloudguard-tf AWS_REGION=eu-west-1 terraform -chdir=infrastructure/terraform output -json infrastructure_v2
 ```
 
-## Earlier local lab
+## Wazuh handoff
 
-The [original documentation](docs/architecture.md), MinIO tooling and Wazuh Compose files document the earlier local environment. The original setup script does not provision the AWS pilot.
+The [Wazuh configuration templates](wazuh-setup/) remain available to M4. They do not install the application on the EC2 host. Use the raw CloudTrail bucket for native ingestion. The original local storage simulator, backup utility and bootstrap scripts have been retired. To inspect the previous setup, use Git history.
+
+The [security checks](../.github/workflows/devsecops.yml) scan the three Wazuh images and retain the baseline and security gate. Review unresolved findings before releasing those images.

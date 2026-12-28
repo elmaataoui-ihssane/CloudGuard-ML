@@ -1,12 +1,20 @@
 # CloudGuard-ML V1
 
-CloudGuard-ML is an academic project that detects unusual access to objects in Amazon S3. The team uses AWS audit events to compare Wazuh alerts with machine learning predictions. The lab uses synthetic documents.
+CloudGuard-ML studies unusual access to synthetic documents in Amazon S3. The project compares rule-based alerts in Wazuh with machine learning predictions derived from the same audit events.
 
 ## AWS pilot
 
 The pilot runs in **eu-west-1 (Ireland)**. It includes five private S3 buckets for documents, a multi-Region CloudTrail trail, separate storage for security data, and one private EC2 instance for the security operations center (SOC). Terraform manages the infrastructure using a separate S3 backend.
 
-The hosting environment is provisioned. The diagram shows the target application flow. Dashed arrows indicate integrations that still need application code or end-to-end verification.
+| Component | Current scope |
+|---|---|
+| AWS infrastructure | Terraform, private networking, S3 storage, CloudTrail, IAM, CloudWatch log groups, Athena workgroup and Glue database |
+| Activity and processing | Terraform expects two Python packages from M2. The schedule starts disabled |
+| SOC | Private EC2 host provisioned. Wazuh ingestion, ML and dashboards require separate application validation |
+
+## Architecture
+
+Solid arrows show the verified S3 audit path. Dashed arrows show intended integrations that require application code or end-to-end verification.
 
 ```mermaid
 flowchart TD
@@ -19,7 +27,7 @@ flowchart TD
     Clean -.-> Athena[Athena]
     Activity -.-> CW[CloudWatch Logs]
     Processor -.-> CW
-    Raw -.-> W[Wazuh on private EC2]
+    Raw -.->|Native CloudTrail integration| W[Wazuh on private EC2]
     W -.-> Index[Wazuh Indexer]
     Index -.-> P[Python feature extraction]
     P -.-> ML[ML models]
@@ -36,7 +44,7 @@ The ML pipeline must extract training events from the Wazuh Indexer, including o
 | Member | Responsibility |
 |---|---|
 | M1 | Infrastructure and Cloud Engineering |
-| M2 | Data Engineering and Log Collection |
+| M2 | Activity simulation, CloudTrail processing and Wazuh data extraction |
 | M3 | Machine Learning |
 | M4 | Wazuh Integration and Detection |
 | M5 | Evaluation and Streamlit Dashboard |
@@ -47,7 +55,18 @@ The ML pipeline must extract training events from the Wazuh Indexer, including o
 2. Read the [infrastructure handoff](infrastructure/README.md) for resources, integration contracts and deployment checks.
 3. Use synthetic data only. Keep secrets, state files, saved plans and raw logs out of Git.
 
-The earlier MinIO environment remains available for reference. Its local setup scripts and localhost endpoints belong to the original lab. The AWS pilot does not require every contributor to run that stack.
+## Data pipeline handoff
+
+The contract below describes this branch. The multi-actor experiment was run from a separate revision. Merge the matching IAM and application changes before reproducing it against the shared state.
+
+M2 supplies two Python 3.12 archives to the [Terraform integration module](infrastructure/terraform/modules/cloudguard_audit/v2/main.tf). The delivery directory is `infrastructure/terraform/modules/cloudguard_audit/v2/code/`. Keep the archives out of Git.
+
+| Archive | Handler | Access contract |
+|---|---|---|
+| activity.zip | activity.handler | Read and write synthetic documents under `shared/lab/cloudguard/` |
+| process.zip | process.handler | Read the Irish CloudTrail files from raw storage and write normalized records under `processed/events/` |
+
+The activity role is scoped to one prefix. CloudTrail monitors all five document buckets. M2 and M4 should verify that a test event reaches the Wazuh Indexer before building five-minute UTC windows by identity. M3 receives features and labels separately.
 
 ## Validation
 
