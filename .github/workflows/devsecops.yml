@@ -45,9 +45,13 @@ jobs:
               print(f"[OK] {file}")
           PY
 
-      - name: Validate installation configuration
+      - name: Validate AWS infrastructure entry points
         run: |
-          bash infrastructure/scripts/setup.sh --check
+          test -s infrastructure/terraform/infra.py
+          test -s infrastructure/terraform/modules/cloudguard_audit/v2/main.tf
+          test -s infrastructure/terraform/modules/cloudguard_audit/management_override.tf
+          test -s infrastructure/terraform/modules/cloudguard_soc/v2_boundary_override.tf
+          python3 infrastructure/terraform/verify_v2.py
 
   secret-scanning:
     name: Gitleaks Secret Scanning
@@ -86,11 +90,7 @@ jobs:
           set -euo pipefail
 
           TRIVY_IMAGE="ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36"
-          MINIO_IMAGE="$(sed -n 's/^MINIO_IMAGE=//p' infrastructure/minio/images.env)"
-          MINIO_CLIENT_IMAGE="$(sed -n 's/^MINIO_CLIENT_IMAGE=//p' infrastructure/minio/images.env)"
 
-          test -n "$MINIO_IMAGE"
-          test -n "$MINIO_CLIENT_IMAGE"
           mkdir -p reports
           mkdir -p "$RUNNER_TEMP/trivy-cache"
           docker pull "$TRIVY_IMAGE"
@@ -126,12 +126,11 @@ jobs:
           scan wazuh-manager wazuh/wazuh-manager:4.14.12
           scan wazuh-indexer wazuh/wazuh-indexer:4.14.12
           scan wazuh-dashboard wazuh/wazuh-dashboard:4.14.12
-          scan minio "$MINIO_IMAGE"
-          scan minio-client "$MINIO_CLIENT_IMAGE"
 
       - name: Security Quality Gate
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # Use the pre-push main revision so a change cannot approve itself.
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
         run: |
           python3 infrastructure/security/quality_gate.py
 

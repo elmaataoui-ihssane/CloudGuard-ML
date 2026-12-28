@@ -197,7 +197,6 @@ logs = infra / "shared/logs"
 logs.mkdir(parents=True, exist_ok=True)
 
 for filename in [
-    "minio-audit.jsonl",
     "windows.jsonl",
     "ml-predictions.jsonl"
 ]:

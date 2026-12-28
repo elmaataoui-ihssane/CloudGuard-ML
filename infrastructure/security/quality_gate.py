@@ -15,8 +15,6 @@ IMAGES = [
     "wazuh-manager",
     "wazuh-indexer",
     "wazuh-dashboard",
-    "minio",
-    "minio-client"
 ]
 
 FIELDS = (
